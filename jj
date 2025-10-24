@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사다리타기 프로그램</title>
+    <style>
+        /* CSS 부분 */
+        body {
+            font-family: 'Nanum Gothic', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .container {
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 90%;
+            max-width: 900px;
+        }
+        
+        h1 {
+            color: #3b5998;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        
+        .input-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .input-box {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            resize: vertical;
+            font-family: inherit;
+            font-size: 14px;
+        }
+        
+        button {
+            display: block;
+            width: 200px;
+            margin: 20px auto;
+            padding: 12px;
+            background-color: #3b5998;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #2d4373;
+        }
+        
+        #result {
+            margin-top: 30px;
+        }
+        
+        #ladder {
+            margin-top: 20px;
+            position: relative;
+        }
+        
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .result-list {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        
+        .result-item {
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 사다리타기 프로그램</h1>
+        
+        <div class="input-container">
+            <div class="input-box">
+                <label for="names">참가자 이름 (한 줄에 한 명씩 입력):</label>
+                <textarea id="names" placeholder="홍길동
+김철수
+이영희
+박지민
+최동원"></textarea>
+            </div>
+            
+            <div class="input-box">
+                <label for="prizes">상/결과 (한 줄에 하나씩 입력):</label>
+                <textarea id="prizes" placeholder="笔记本电脑
+智能手机
+智能手表
+耳机
+平板电脑"></textarea>
+            </div>
+        </div>
+        
+        <button id="generate">사다리 생성하기</button>
+        
+        <div id="result"></div>
+        <div id="ladder"></div>
+    </div>
+
+    <script>
+        // JavaScript 부분
+        document.getElementById('generate').addEventListener('click', generateLadder);
+        
+        function generateLadder() {
+            // 입력값 가져오기
+            const namesText = document.getElementById('names').value.trim();
+            const prizesText = document.getElementById('prizes').value.trim();
+            
+            // 입력이 비어있는지 확인
+            if (!namesText || !prizesText) {
+                alert('참가자 이름과 상/결과를 모두 입력해주세요.');
+                return;
+            }
+            
+            // 입력값을 배열로 변환
+            const names = namesText.split('\n').map(name => name.trim()).filter(name => name !== '');
+            const prizes = prizesText.split('\n').map(prize => prize.trim()).filter(prize => prize !== '');
+            
+            // 이름과 상의 개수가 같은지 확인
+            if (names.length !== prizes.length) {
+                alert('참가자 이름과 상/결과의 개수가 일치하지 않습니다.');
+                return;
+            }
+            
+            // 중복 이름 체크
+            const uniqueNames = new Set(names);
+            if (uniqueNames.size !== names.length) {
+                alert('참가자 이름에 중복이 있습니다.');
+                return;
+            }
+            
+            // 결과 섞기 (피셔-예이츠 셔플 알고리즘)
+            const shuffledIndices = [...Array(names.length).keys()];
+            for (let i = shuffledIndices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledIndices[i], shuffledIndices[j]] = [shuffledIndices[j], shuffledIndices[i]];
+            }
+            
+            // 결과 표시
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<h2>결과</h2><div class="result-list">${names.map((name, i) => 
+                `<div class="result-item">${name} → <strong>${prizes[shuffledIndices[i]]}</strong></div>`
+            ).join('')}</div>`;
+            
+            // 사다리 그리기
+            drawLadder(names, prizes, shuffledIndices);
+        }
+        
+        function drawLadder(names, prizes, shuffledIndices) {
+            const ladderDiv = document.getElementById('ladder');
+            ladderDiv.innerHTML = '<h2>사다리 다이어그램</h2>';
+            
+            // 캔버스 설정
+            const canvas = document.createElement('canvas');
+            ladderDiv.appendChild(canvas);
+            
+            // 캔버스 크기 설정
+            const margin = 100;
+            const lineSpacing = 80;
+            const lineWidth = 2;
+            
+            const width = 800;
+            const height = margin * 2 + names.length * lineSpacing;
+            
+            canvas.width = width;
+            canvas.height = height;
+            
+            const ctx = canvas.getContext('2d');
+            
+            // 배경색
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, width, height);
+            
+            // 중앙 수직선
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(width / 2, margin - 50);
+            ctx.lineTo(width / 2, height - margin + 50);
+            ctx.stroke();
+            
+            // 이름과 결과를 캔버스 양쪽에 표시
+            ctx.font = '16px Arial';
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#333';
+            
+            // 왼쪽에 이름 표시
+            names.forEach((name, i) => {
+                const y = margin + i * lineSpacing;
+                ctx.fillText(name, width / 2 - 20, y);
+            });
+            
+            // 오른쪽에 결과 표시
+            ctx.textAlign = 'left';
+            prizes.forEach((prize, i) => {
+                const y = margin + i * lineSpacing;
+                ctx.fillText(prize, width / 2 + 20, y);
+            });
+            
+            // 사다리 그리기
+            ctx.strokeStyle = '#3b5998';
+            ctx.lineWidth = 3;
+            
+            names.forEach((_, i) => {
+                const startY = margin + i * lineSpacing;
+                const endY = margin + shuffledIndices[i] * lineSpacing;
+                
+                // 왼쪽 수평선
+                ctx.beginPath();
+                ctx.moveTo(width / 2 - 20, startY);
+                ctx.lineTo(width / 4, startY);
+                ctx.stroke();
+                
+                // 연결선
+                ctx.beginPath();
+                ctx.moveTo(width / 4, startY);
+                
+                // 연결선이 겹치지 않게 조정
+                const midY = (startY + endY) / 2;
+                const controlPoint1Y = startY + (endY > startY ? 30 : -30);
+                const controlPoint2Y = endY - (endY > startY ? 30 : -30);
+                
+                ctx.bezierCurveTo(
+                    width / 4 - 50, controlPoint1Y,
+                    width / 4 - 50, controlPoint2Y,
+                    width / 4, endY
+                );
+                ctx.stroke();
+                
+                // 오른쪽 수평선
+                ctx.beginPath();
+                ctx.moveTo(width / 4, endY);
+                ctx.lineTo(width / 2 - 20, endY);
+                ctx.stroke();
+            });
+        }
+    </script>
+</body>
+</html>
